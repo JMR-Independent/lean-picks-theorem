@@ -517,7 +517,7 @@ theorem picks_theorem (a : LatticePoint) (pts : List LatticePoint) (I : Nat)
 /-- Pick's Theorem in the integer form: 2·Area = 2·I + B − 2. -/
 theorem picks_theorem_int (a : LatticePoint) (pts : List LatticePoint) (I : Nat)
     (h : FanPicksWitness a pts I) :
-    (Int.natAbs (fanSignedArea2 a pts) : ℤ) = 2 * I + fanPolygonBoundary a pts - 2 := by
+    (Int.natAbs (fanSignedArea2 a pts) : Int) = 2 * I + fanPolygonBoundary a pts - 2 := by
   have := picks_theorem a pts I h; omega
 
 -- ============================================================
@@ -546,14 +546,14 @@ inductive PosFanPicksWitness (a : LatticePoint) : List LatticePoint → Nat → 
       PosFanPicksWitness a ((b :: rest) ++ [new]) (I_prev + I_new + (k - 1))
 
 -- The running signed-area sum is non-negative at every step.
-private lemma posFan_fanSA_nonneg {a : LatticePoint} {pts : List LatticePoint} {I : Nat}
+private theorem posFan_fanSA_nonneg {a : LatticePoint} {pts : List LatticePoint} {I : Nat}
     (h : PosFanPicksWitness a pts I) : 0 ≤ fanSignedArea2 a pts := by
   induction h with
   | base b c _ _ hpos =>
     simp [fanSignedArea2]; exact hpos
   | extend b rest new _ _ _ _ _ _ _ hpos ih =>
-    simp only [List.cons_append]
-    linarith [fanSignedArea2_extend a b rest new]
+    rw [fanSignedArea2_extend a b rest new]
+    exact Int.add_nonneg ih hpos
 
 /-- A `PosFanPicksWitness` promotes to a `FanPicksWitness`.
 
@@ -606,6 +606,44 @@ theorem unit_square_posFan :
 theorem unit_square_picks :
     satisfiesPickFan ⟨0, 0⟩ [⟨1, 0⟩, ⟨1, 1⟩, ⟨0, 1⟩] 0 :=
   posFan_picks _ _ _ unit_square_posFan
+
+/-- Integer form of Pick's theorem for positively-oriented fan polygons:
+    `2 · Area = 2 · I + B − 2`. -/
+theorem posFan_picks_int (a : LatticePoint) (pts : List LatticePoint) (I : Nat)
+    (h : PosFanPicksWitness a pts I) :
+    (Int.natAbs (fanSignedArea2 a pts) : Int) = 2 * I + fanPolygonBoundary a pts - 2 :=
+  picks_theorem_int a pts I (posFan_to_fan h)
+
+/-- For positively-oriented fan polygons the `natAbs` coercion is a no-op:
+    `fanSignedArea2` is already non-negative, so its `Int.natAbs` equals itself. -/
+theorem fanSignedArea2_natAbs_of_pos (a : LatticePoint) (pts : List LatticePoint) (I : Nat)
+    (h : PosFanPicksWitness a pts I) :
+    (Int.natAbs (fanSignedArea2 a pts) : Int) = fanSignedArea2 a pts :=
+  Int.natAbs_of_nonneg (posFan_fanSA_nonneg h)
+
+-- A 5-vertex convex CCW pentagon: apex (0,0), rim [(2,0), (2,1), (1,2), (0,1)].
+-- T1 = {(0,0), (2,0), (2,1)}: signedArea=2, area2=2, B=4, I=0.   2+2 = 2·0+4 ✓
+-- T2 = {(0,0), (2,1), (1,2)}: signedArea=3, area2=3, B=3, I=1.   3+2 = 2·1+3 ✓
+-- T3 = {(0,0), (1,2), (0,1)}: signedArea=1, area2=1, B=3, I=0.   1+2 = 2·0+3 ✓
+-- Spokes (0,0)–(2,1): k = gcd(2,1) = 1.  (0,0)–(1,2): k = gcd(1,2) = 1.
+-- I_total = 0 + 1 + 0 + (1−1) + (1−1) = 1.
+theorem pentagon_posFan :
+    PosFanPicksWitness ⟨0, 0⟩ [⟨2, 0⟩, ⟨2, 1⟩, ⟨1, 2⟩, ⟨0, 1⟩] 1 :=
+  .extend ⟨2, 0⟩ [⟨2, 1⟩, ⟨1, 2⟩] ⟨0, 1⟩ 1 0 1
+    (by omega)
+    (by rfl)
+    (.extend ⟨2, 0⟩ [⟨2, 1⟩] ⟨1, 2⟩ 0 1 1
+      (by omega)
+      (by rfl)
+      (.base ⟨2, 0⟩ ⟨2, 1⟩ 0 (by rfl) (by decide))
+      (by rfl)
+      (by decide))
+    (by rfl)
+    (by decide)
+
+theorem pentagon_picks :
+    satisfiesPickFan ⟨0, 0⟩ [⟨2, 0⟩, ⟨2, 1⟩, ⟨1, 2⟩, ⟨0, 1⟩] 1 :=
+  posFan_picks _ _ _ pentagon_posFan
 
 -- ============================================================
 -- STATUS
